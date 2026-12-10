@@ -1,0 +1,35 @@
+# Binarios y ejecutables
+*.out
+*.exe
+build/
+bin/
+Debug/
+Release/
+
+# Archivos objeto
+*.o
+*.obj
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+install_manifest.txt
+testing/
+
+# Valgrind / sanitizers
+valgrind-salida.txt
+*.gcno
+*.gcda
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

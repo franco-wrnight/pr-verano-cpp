@@ -1,0 +1,435 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{caption}
+
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{keyword}{RGB}{0,0,255}
+\definecolor{string}{RGB}{163,21,21}
+\definecolor{comment}{RGB}{0,128,0}
+
+\lstset{
+    language=C++,
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{keyword}\bfseries,
+    stringstyle=\color{string},
+    commentstyle=\color{comment}\itshape,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=4,
+    frame=single,
+    rulecolor=\color{black!30},
+    captionpos=b
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=cyan,
+    pdftitle={Guía Prácticas C y C++},
+    pdfauthor={Estudiante}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{Guía de Prácticas C y C++}
+\fancyhead[R]{Página \thepage}
+
+\title{\textbf{Guía Oficial de Prácticas: C y C++}}
+\author{Compilación Modular, Memoria, GDB, Valgrind y GitHub}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+\section{Introducción}
+
+Esta guía acompaña la suite de prácticas ubicada en la carpeta \texttt{practicas-c-cpp/}. Su objetivo es que aprendas, paso a paso, los conceptos fundamentales de programación en C y C++ mediante ejercicios prácticos, herramientas de depuración y control de versiones.
+
+\subsection{Temas cubiertos}
+
+\begin{itemize}
+    \item Compilación modular en C y C++
+    \item Uso de \texttt{Make} y \texttt{CMake}
+    \item Manejo de memoria dinámica y detección de leaks con \texttt{valgrind}
+    \item Depuración con \texttt{gdb}
+    \item Smart pointers en C++ (\texttt{unique\_ptr}, \texttt{shared\_ptr})
+    \item AddressSanitizer como alternativa rápida a Valgrind
+    \item Flujo de trabajo con Git y GitHub (commits, ramas, Pull Requests)
+\end{itemize}
+
+\subsection{Estructura del repositorio}
+
+\begin{verbatim}
+practicas-c-cpp/
+├── 01-intro-modular/          # C: compilación modular básica
+├── 02-memoria-leaks-c/        # C: arreglar leaks con valgrind
+├── 03-debug-gdb-c/            # C: debuggear con gdb
+├── 04-cpp-modular/            # C++: compilación modular con clases y CMake
+├── 05-cpp-smart-pointers/     # C++: raw pointers -> smart pointers
+├── 06-proyecto-integrador/    # Todo junto: modular + memoria + gdb + git
+├── utils/                     # Cheatsheets (valgrind, gdb)
+└── documentacion/             # Esta guía en LaTeX
+\end{verbatim}
+
+\section{Práctica 01: Compilación Modular en C}
+
+\subsection{Objetivo}
+Aprender a separar el código en módulos usando archivos de cabecera (\texttt{.h}) e implementación (\texttt{.c}), y compilarlos de forma independiente antes de enlazarlos.
+
+\subsection{Conceptos clave}
+
+\begin{itemize}
+    \item \textbf{Cabecera (\texttt{.h}):} contiene únicamente declaraciones de funciones, estructuras y macros. Utiliza guardas de inclusión (\texttt{\#ifndef}) para evitar inclusiones múltiples.
+    \item \textbf{Implementación (\texttt{.c}):} contiene las definiciones de las funciones declaradas en la cabecera.
+    \item \textbf{Enlazado:} el enlazador (\texttt{ld}) une los archivos objeto (\texttt{.o}) generados por el compilador en un ejecutable único.
+\end{itemize}
+
+\subsection{Flujo de compilación manual}
+
+\begin{lstlisting}
+gcc -c src/utils.c -o build/utils.o
+gcc -c src/main.c  -o build/main.o
+gcc build/main.o build/utils.o -o build/programa
+./build/programa
+\end{lstlisting}
+
+\subsection{Uso del Makefile}
+
+Cada práctica incluye un \texttt{Makefile} que automatiza el proceso:
+
+\begin{lstlisting}
+make          # Compila todo
+make run      # Compila y ejecuta
+make clean    # Elimina binarios y archivos objeto
+\end{lstlisting}
+
+\subsection{Archivos de la práctica}
+
+\begin{itemize}
+    \item \texttt{src/utils.h}: declaraciones de \texttt{sumar}, \texttt{imprimir\_mensaje}, \texttt{duplicar}.
+    \item \texttt{src/utils.c}: implementación de dichas funciones.
+    \item \texttt{src/main.c}: punto de entrada que utiliza las utilidades.
+    \item \texttt{Makefile}: reglas de compilación.
+\end{itemize}
+
+\subsection{Desafío sugerido}
+
+Añade una función \texttt{int restar(int a, int b)} en \texttt{utils.h} y \texttt{utils.c}, úsala desde \texttt{main.c} y vuelve a compilar con \texttt{make}.
+
+\section{Práctica 02: Leaks de Memoria en C con Valgrind}
+
+\subsection{Objetivo}
+Detectar y corregir leaks de memoria usando \textbf{Valgrind}, una herramienta de análisis dinámico de memoria.
+
+\subsection{¿Qué es un leak de memoria?}
+
+Un leak ocurre cuando el programa reserva memoria en el heap con \texttt{malloc} (o \texttt{calloc}, \texttt{realloc}) pero nunca la devuelve al sistema con \texttt{free}. A largo plazo, el consumo de memoria crece indefinidamente.
+
+\subsection{Uso de Valgrind}
+
+Compila con información de depuración y ejecuta bajo Valgrind:
+
+\begin{lstlisting}
+gcc -g -Wall src/*.c -o build/programa
+valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes ./build/programa
+\end{lstlisting}
+
+O directamente con el Makefile:
+
+\begin{lstlisting}
+make valgrind
+\end{lstlisting}
+
+\subsection{Interpretación de la salida de Valgrind}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Término & Significado \\
+\midrule
+\texttt{definitely lost} & Memoria asignada que nunca se liberó y no tiene punteros que la referencien. Es un leak real. \\
+\texttt{indirectly lost} & Memoria perdida porque la estructura que la contenía fue perdida. \\
+\texttt{possibly lost} & Podría ser un leak o podría estar referenciada desde una estructura de datos. \\
+\texttt{still reachable} & Memoria asignada al salir del programa (a menudo aceptable, pero idealmente liberar todo). \\
+\bottomrule
+\end{tabular}
+\caption{Tipos de leaks reportados por Valgrind}
+\end{table}
+
+\subsection{Corrección en la práctica}
+
+En \texttt{src/lista.c}, la función \texttt{liberar\_lista} recorre la lista pero no llama a \texttt{free(actual)}. Debes añadirla:
+
+\begin{lstlisting}[language=C]
+void liberar_lista(Nodo *cabeza) {
+    Nodo *actual = cabeza;
+    while (actual != NULL) {
+        Nodo *siguiente = actual->siguiente;
+        free(actual);  // <-- corregir: liberar cada nodo
+        actual = siguiente;
+    }
+}
+\end{lstlisting}
+
+Después de corregir, ejecuta nuevamente \texttt{make valgrind} y confirma que aparece:
+
+\begin{verbatim}
+All heap blocks were freed -- no leaks are possible
+\end{verbatim}
+
+\section{Práctica 03: Depuración con GDB}
+
+\subsection{Objetivo}
+Aprender a usar el \textbf{GNU Debugger (GDB)} para encontrar errores lógicos y fallos de segmento (\texttt{segfault}).
+
+\subsection{Compilación para depuración}
+
+Es fundamental compilar con la bandera \texttt{-g} para incluir información de depuración:
+
+\begin{lstlisting}
+gcc -g -Wall src/*.c -o build/programa
+\end{lstlisting}
+
+\subsection{Sesión típica de GDB}
+
+\begin{lstlisting}
+gdb ./build/programa
+(gdb) break main        # Punto de ruptura en main
+(gdb) run               # Ejecutar el programa
+(gdb) next              # Línea siguiente (no entra a funciones)
+(gdb) step              # Entrar dentro de una función
+(gdb) print variable    # Mostrar valor de una variable
+(gdb) backtrace         # Mostrar pila de llamadas
+(gdb) quit              # Salir de GDB
+\end{lstlisting}
+
+\subsection{Bugs intencionales en la práctica}
+
+\begin{itemize}
+    \item División entre cero en \texttt{dividir(10.0, 0.0)}.
+    \item Acceso fuera de rango en \texttt{obtener\_elemento(arreglo, 3, 10)}.
+\end{itemize}
+
+### Corrección esperada
+
+En \texttt{src/calculadora.c}, agrega validaciones:
+
+\begin{lstlisting}[language=C]
+double dividir(double a, double b) {
+    if (b == 0.0) {
+        fprintf(stderr, "Error: division entre cero\n");
+        return 0.0;
+    }
+    return a / b;
+}
+
+int obtener_elemento(int *arreglo, int tamanio, int indice) {
+    if (indice < 0 || indice >= tamanio) {
+        fprintf(stderr, "Error: indice fuera de rango\n");
+        return 0;
+    }
+    return arreglo[indice];
+}
+\end{lstlisting}
+
+\section{Práctica 04: Compilación Modular en C++ con CMake}
+
+\subsection{Objetivo}
+Estructurar un programa C++ usando clases separadas en archivos \texttt{.h} y \texttt{.cpp}, y gestionar la compilación con \textbf{CMake}.
+
+\subsection{¿Por qué CMake?}
+
+CMake es un generador de archivos de construcción multiplataforma. Permite definir el proyecto una sola vez y generar \texttt{Makefiles} o archivos de proyecto para diferentes IDEs y sistemas operativos.
+
+\subsection{Flujo de trabajo con CMake}
+
+\begin{lstlisting}
+mkdir build && cd build
+cmake ..
+make
+./programa
+\end{lstlisting}
+
+\subsection{Elementos del CMakeLists.txt}
+
+\begin{lstlisting}
+cmake_minimum_required(VERSION 3.10)
+project(Practica04_CPP_Modular VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_executable(programa
+    src/main.cpp
+    src/Estudiante.cpp
+)
+
+target_include_directories(programa PRIVATE src)
+\end{lstlisting}
+
+\subsection{Clase Estudiante}
+
+La clase encapsula nombre, edad y promedio, con sus respectivos métodos getter/setter y un método \texttt{mostrar\_info()}.
+
+\section{Práctica 05: Smart Pointers en C++}
+
+\subsection{Objetivo}
+Reemplazar el manejo manual de memoria (\texttt{new}/\texttt{delete}) por smart pointers para evitar leaks automáticamente.
+
+\subsection{Tipos de smart pointers}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Tipo & Cabecera & Uso típico \\
+\midrule
+\texttt{std::unique\_ptr} & \texttt{<memory>} & Propiedad exclusiva, no se copia, solo se mueve. \\
+\texttt{std::shared\_ptr} & \texttt{<memory>} & Propiedad compartida con conteo de referencias. \\
+\texttt{std::weak\_ptr} & \texttt{<memory>} & Referencia débil que no impide la liberación. \\
+\bottomrule
+\end{tabular}
+\caption{Smart pointers disponibles en C++11 y posteriores}
+\end{table}
+
+\subsection{Creación segura}
+
+Evita usar \texttt{new} directamente. Usa las funciones fábrica:
+
+\begin{lstlisting}[language=C++]
+auto ptr = std::make_unique<Nodo>(10);      // C++14
+auto ptr = std::make_shared<Nodo>(20);      // C++11
+\end{lstlisting}
+
+\subsection{AddressSanitizer}
+
+El CMake de esta práctica incluye \texttt{-fsanitize=address}, que detecta leaks y accesos inválidos en tiempo de ejecución sin necesidad de Valgrind:
+
+\begin{lstlisting}
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -g -fsanitize=address")
+\end{lstlisting}
+
+\section{Práctica 06: Proyecto Integrador}
+
+\subsection{Objetivo}
+Integrar todo lo aprendido en una aplicación completa: una agenda de contactos.
+
+\subsection{Características del proyecto}
+
+\begin{itemize}
+    \item Clase \texttt{Contacto}: representa un contacto individual.
+    \item Clase \texttt{Agenda}: gestiona una colección de contactos usando \texttt{std::vector<std::unique\_ptr<Contacto>>}.
+    \item Compilación modular con CMake.
+    \item Memoria gestionada automáticamente con \texttt{unique\_ptr}.
+    \item AddressSanitizer activado para detección de errores de memoria.
+\end{itemize}
+
+\subsection{Desafíos adicionales}
+
+\begin{enumerate}
+    \item Añadir función para eliminar un contacto por nombre.
+    \item Guardar y cargar contactos desde un archivo de texto.
+    \item Añadir validación de datos (email, teléfono).
+    * Escribir pruebas unitarias simples.
+\end{enumerate}
+
+\section{Flujo de Trabajo con Git y GitHub}
+
+\subsection{Configuración inicial}
+
+\begin{lstlisting}
+git config --global user.name "Tu Nombre"
+git config --global user.email "tu@email.com"
+\end{lstlisting}
+
+\subsection{Por cada práctica}
+
+\begin{enumerate}
+    \item Crea una rama para la práctica:
+    \begin{lstlisting}
+    git checkout -b practica-01
+    \end{lstlisting}
+    \item Trabaja en el código, compila y prueba.
+    \item Agrega y confirma los cambios:
+    \begin{lstlisting}
+    git add .
+    git commit -m "feat(practica-01): implementar compilacion modular"
+    \end{lstlisting}
+    \item Sube la rama a GitHub:
+    \begin{lstlisting}
+    git push origin practica-01
+    \end{lstlisting}
+    \item Abre un Pull Request en GitHub hacia la rama \texttt{main}.
+    \item Revisa, aprueba y fusiona (merge).
+\end{enumerate}
+
+\subsection{Commits convencionales}
+
+Se recomienda usar el formato:
+
+\begin{verbatim>
+<tipo>(<alcance>): <descripcion>
+\end{verbatim}
+
+Ejemplos:
+\begin{itemize}
+    \item \texttt{feat(practica-01): agregar funcion restar}
+    \item \texttt{fix(practica-02): corregir leak en liberar\_lista}
+    \item \texttt{fix(practica-03): validar division entre cero}
+    \item \texttt{docs(practica-05): agregar explicacion de shared\_ptr}
+\end{itemize}
+
+Tipos comunes: \texttt{feat}, \texttt{fix}, \texttt{docs}, \texttt{refactor}, \texttt{test}, \texttt{chore}.
+
+\section{Cheatsheets de Referencia}
+
+Las carpetas \texttt{utils/} contienen dos guías rápidas:
+
+\begin{itemize}
+    \item \texttt{valgrind-cheatsheet.md}: opciones de Valgrind y cómo interpretar su salida.
+    \item \texttt{gdb-cheatsheet.md}: comandos esenciales de GDB para depurar paso a paso.
+\end{itemize}
+
+## Recursos adicionales
+
+\begin{itemize}
+    \item \textbf{Valgrind manual:} \url{http://valgrind.org/docs/manual/}
+    \item \textbf{GDB manual:} \url{https://sourceware.org/gdb/documentation/}
+    \item \textbf{CMake documentation:} \url{https://cmake.org/documentation/}
+    \item \textbf{C++ Reference (smart pointers):} \url{https://en.cppreference.com/w/cpp/memory}
+    \item \textbf{Conventional Commits:} \url{https://www.conventionalcommits.org/}
+\end{itemize}
+
+\section{Conclusión}
+
+Al completar estas seis prácticas habrás desarrollado habilidades prácticas en:
+\begin{itemize}
+    \item Diseño modular de software en C y C++.
+    * Gestión responsable de memoria dinámica.
+    * Depuración sistemática con GDB y Valgrind.
+    * Uso moderno de C++ con smart pointers.
+    * Control de versiones profesional con Git y GitHub.
+\end{itemize}
+
+Estos conocimientos forman la base para desarrollar software robusto, mantenible y libre de errores comunes de memoria en entornos de producción.
+
+\end{document}
